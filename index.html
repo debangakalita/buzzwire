@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Buzz Wire Game</title>
+    <link href="https://fonts.googleapis.com/css2?family=Irish+Grover&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: white;
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .title {
+            color: #FF0000;
+            font-size: 48px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            font-family: 'Irish Grover', cursive;
+        }
+
+        .game-container {
+            width: 800px;
+            height: 400px;
+            background-color: #f8f8f8;
+            position: relative;
+            border-radius: 10px;
+        }
+
+        .game-container.playing {
+            cursor: none;
+        }
+
+        .rectangle {
+            position: absolute;
+            top: 50%;
+            left: 50px;
+            width: 700px;
+            height: 28px;
+            background-color: #343434;
+            transform: translateY(-50%);
+            border: 2px solid #343434;
+            box-sizing: border-box;
+        }
+
+        #game-ball {
+            width: 20px;
+            height: 20px;
+            background-color: #DBC638;
+            border-radius: 50%;
+            position: absolute;
+            display: none;
+            pointer-events: none;
+        }
+
+        .message {
+            text-align: center;
+            margin-top: 40px;
+            font-size: 24px;
+            color: #333;
+            font-family: 'Nunito', sans-serif;
+        }
+
+        .timer {
+            width: 800px;
+            height: 10px;
+            background-color: #f0f0f0;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+
+        .timer-fill {
+            width: 100%;
+            height: 100%;
+            background-color: #4CAF50;
+            transition: width 1s linear;
+        }
+
+        .level {
+            color: #333;
+            font-size: 32px;
+            font-weight: bold;
+            margin-bottom: 10px;
+            font-family: 'Irish Grover', cursive;
+        }
+
+        .alarm {
+            width: 60px;
+            height: 60px;
+            background-color: #f0f0f0;
+            border-radius: 30px 30px 5px 5px;
+            margin: 20px auto;
+            position: relative;
+        }
+
+        .alarm::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 10px;
+            background-color: #333;
+            border-radius: 0 0 5px 5px;
+        }
+
+        .alarm.active {
+            background-color: #FF0000;
+            animation: flash 0.5s infinite;
+            box-shadow: 0 0 20px rgba(255, 0, 0, 0.5);
+        }
+
+        @keyframes flash {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+
+        .nav-arrow {
+            width: 40px;
+            height: 40px;
+            cursor: pointer;
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .nav-arrow.prev {
+            left: -60px;
+            transform: translateY(-50%) rotate(180deg);
+        }
+
+        .nav-arrow.next {
+            right: -60px;
+        }
+
+        .nav-arrow::after {
+            content: '';
+            width: 15px;
+            height: 15px;
+            border-right: 3px solid #333;
+            border-top: 3px solid #333;
+            transform: rotate(45deg);
+            transition: border-color 0.3s;
+        }
+
+        .nav-arrow:hover::after {
+            border-color: #555;
+        }
+
+        /* Level 2 styles */
+        .rectangle.level2 {
+            position: absolute;
+            top: 50%;
+            left: 50px;
+            width: 700px;
+            height: 200px;
+            background-color: transparent;
+            transform: translateY(-50%);
+            display: none;
+            border: none;
+        }
+
+        .level2 .wire-path {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            clip-path: polygon(
+                0 85px,                /* Start top */
+                200px 85px,            /* Top first horizontal */
+                400px 165px,           /* Diagonal end */
+                700px 165px,           /* Extended horizontal end top */
+                700px 195px,           /* Extended horizontal end bottom */
+                400px 195px,           /* Diagonal start bottom */
+                200px 115px,           /* Bottom first horizontal */
+                0 115px                /* Start bottom */
+            );
+            background-color: #343434;
+        }
+    </style>
+</head>
+<body>
+    <div class="title">BUZZWIRE</div>
+    <div class="level">Level 1</div>
+    <div class="timer">
+        <div class="timer-fill" id="timer-fill"></div>
+    </div>
+    <div class="game-container" id="gameContainer">
+        <div class="nav-arrow prev" id="prevLevel"></div>
+        <div class="nav-arrow next" id="nextLevel"></div>
+        <div class="rectangle" id="level1"></div>
+        <div class="rectangle level2" id="level2">
+            <div class="wire-path"></div>
+        </div>
+        <div id="game-ball"></div>
+    </div>
+    <div class="message" id="message">Press "space" to start the game</div>
+    <div class="alarm" id="alarm"></div>
+    <audio id="alarmSound" preload="auto">
+        <source src="https://assets.mixkit.co/active_storage/sfx/2865/2865-preview.mp3" type="audio/mpeg">
+    </audio>
+
+    <script>
+        const gameContainer = document.getElementById('gameContainer');
+        const gameBall = document.getElementById('game-ball');
+        const message = document.getElementById('message');
+        const timerFill = document.getElementById('timer-fill');
+        const alarm = document.getElementById('alarm');
+        const alarmSound = document.getElementById('alarmSound');
+        let isPlaying = false;
+        let isSpacePressed = false;
+        let hasEnteredThroughStart = false;
+        let timeLeft = 12;
+        let timerInterval;
+        let currentLevel = 1;
+
+        const BALL_RADIUS = 10;
+        const TOP_WIRE = 187;
+        const BOTTOM_WIRE = 215;
+        const WIRE_START = 50;
+        const WIRE_END = 750;
+
+        const prevLevel = document.getElementById('prevLevel');
+        const nextLevel = document.getElementById('nextLevel');
+
+        prevLevel.addEventListener('click', () => {
+            if (currentLevel > 1) {
+                currentLevel--;
+                changeLevel();
+            }
+        });
+
+        nextLevel.addEventListener('click', () => {
+            if (currentLevel < 2) {  // Change max level to 2
+                currentLevel++;
+                changeLevel();
+            }
+        });
+
+        function changeLevel() {
+            const level1 = document.getElementById('level1');
+            const level2 = document.getElementById('level2');
+            
+            // Hide all levels
+            level1.style.display = 'none';
+            level2.style.display = 'none';
+            
+            // Show current level
+            if (currentLevel === 1) {
+                level1.style.display = 'block';
+            } else if (currentLevel === 2) {
+                level2.style.display = 'block';
+            }
+            
+            document.querySelector('.level').textContent = `Level ${currentLevel}`;
+            isPlaying = false;
+            clearInterval(timerInterval);
+            timerFill.style.transition = 'none';
+            timerFill.style.width = '100%';
+            alarm.classList.remove('active');
+            alarmSound.pause();
+            alarmSound.currentTime = 0;
+            message.textContent = `Press "space" to start Level ${currentLevel}`;
+            message.style.color = '#333';
+            gameContainer.classList.remove('playing');
+        }
+
+        gameContainer.addEventListener('mousemove', (e) => {
+            const rect = gameContainer.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            
+            gameBall.style.left = (x - BALL_RADIUS) + 'px';
+            gameBall.style.top = (y - BALL_RADIUS) + 'px';
+
+            if (isPlaying) {
+                checkCollision(x, y);
+            }
+        });
+
+        gameContainer.addEventListener('mouseenter', () => {
+            if (isSpacePressed) {
+                gameBall.style.display = 'block';
+            }
+        });
+
+        gameContainer.addEventListener('mouseleave', () => {
+            gameBall.style.display = 'none';
+            if (isPlaying) {
+                gameOver('Left game area!');
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' && !isSpacePressed) {
+                e.preventDefault();
+                isSpacePressed = true;
+                gameBall.style.display = 'block';
+                gameContainer.classList.add('playing');
+                startGame();
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                isSpacePressed = false;
+                gameBall.style.display = 'none';
+                gameContainer.classList.remove('playing');
+                if (isPlaying) {
+                    gameOver('Released space bar!');
+                }
+            }
+        });
+
+        function startGame() {
+            isPlaying = true;
+            hasEnteredThroughStart = false;
+            message.textContent = "Start from the left side of the rectangle!";
+            message.style.color = '#333';
+            
+            if (currentLevel === 1) {
+                timeLeft = 12;
+                timerFill.style.transition = 'none';
+                timerFill.style.width = '100%';
+                timerFill.offsetHeight;
+                timerFill.style.transition = 'width 1s linear';
+                
+                timerInterval = setInterval(() => {
+                    timeLeft--;
+                    const percentage = (timeLeft / 12) * 100;
+                    timerFill.style.width = percentage + '%';
+                    if (timeLeft <= 0) {
+                        gameOver('Time\'s up!');
+                    }
+                }, 1000);
+            }
+            
+            alarm.classList.remove('active');
+            alarmSound.pause();
+            alarmSound.currentTime = 0;
+        }
+
+        function checkCollision(x, y) {
+            const ballTop = y - BALL_RADIUS;
+            const ballBottom = y + BALL_RADIUS;
+            const ballLeft = x - BALL_RADIUS;
+            const ballRight = x + BALL_RADIUS;
+
+            if (currentLevel === 1) {
+                // Level 1 collision detection
+                const isBetweenLines = y > TOP_WIRE + BALL_RADIUS && y < BOTTOM_WIRE - BALL_RADIUS;
+
+                if (ballRight >= WIRE_START && ballLeft <= WIRE_START && isBetweenLines) {
+                    hasEnteredThroughStart = true;
+                }
+
+                if (x >= WIRE_START && x <= WIRE_END) {
+                    if (y - BALL_RADIUS <= TOP_WIRE || ballBottom >= BOTTOM_WIRE) {
+                        gameOver('Touched the wire!');
+                        return;
+                    }
+                }
+
+                if (ballLeft >= WIRE_END && hasEnteredThroughStart && isBetweenLines) {
+                    victory();
+                }
+            } else if (currentLevel === 2) {
+                const wirePath = document.querySelector('.level2 .wire-path');
+                const wirePathRect = wirePath.getBoundingClientRect();
+                const gameContainerRect = gameContainer.getBoundingClientRect();
+                
+                // Convert coordinates to be relative to the wire-path element
+                const relativeX = x + gameContainerRect.left - wirePathRect.left;
+                const relativeY = y + gameContainerRect.top - wirePathRect.top;
+
+                // Check if the ball is inside the wire-path
+                const isInPath = isPointInPath(relativeX, relativeY);
+
+                // Check if ball is entering from left
+                if (x <= WIRE_START + 20) {
+                    if (isInPath) {
+                        hasEnteredThroughStart = true;
+                    }
+                }
+
+                // Check collision with path boundaries
+                if (hasEnteredThroughStart && !isInPath && x < WIRE_END) {
+                    gameOver('Left the path!');
+                    return;
+                }
+
+                // Check victory condition (exiting from right)
+                if (hasEnteredThroughStart && x >= WIRE_END && y >= 165 && y <= 195) {
+                    victory();
+                    return;
+                }
+            }
+        }
+
+        // Helper function to check if a point is inside the wire-path polygon
+        function isPointInPath(x, y) {
+            // Define the polygon points for the wire-path
+            const points = [
+                [0, 85],             // Start top
+                [200, 85],           // Top first horizontal
+                [400, 165],          // Diagonal end
+                [700, 165],          // Extended horizontal end top
+                [700, 195],          // Extended horizontal end bottom
+                [400, 195],          // Diagonal start bottom
+                [200, 115],          // Bottom first horizontal
+                [0, 115]             // Start bottom
+            ];
+
+            let inside = false;
+            for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+                const xi = points[i][0], yi = points[i][1];
+                const xj = points[j][0], yj = points[j][1];
+                
+                const intersect = ((yi > y) !== (yj > y))
+                    && (x < (xj - xi) * (y - yi) / (yj - yi) + xi);
+                if (intersect) inside = !inside;
+            }
+            
+            return inside;
+        }
+
+        function gameOver(reason) {
+            isPlaying = false;
+            hasEnteredThroughStart = false;
+            message.textContent = `Game Over - ${reason} Press space to try again.`;
+            message.style.color = 'red';
+            gameContainer.classList.remove('playing');
+            clearInterval(timerInterval);
+            timerFill.style.transition = 'none';
+            timerFill.style.width = '100%';
+            alarm.classList.add('active');
+            
+            alarmSound.currentTime = 0;
+            alarmSound.volume = 0.5;
+            alarmSound.play();
+        }
+
+        function victory() {
+            isPlaying = false;
+            clearInterval(timerInterval);
+            timerFill.style.transition = 'none';
+            timerFill.style.width = '100%';
+            alarm.classList.remove('active');
+            alarmSound.pause();
+            alarmSound.currentTime = 0;
+            message.textContent = 'Congratulations! You beat the game!';
+            message.style.color = 'green';
+            gameContainer.classList.remove('playing');
+        }
+
+        // Add this when the page loads
+        window.onload = function() {
+            const level1 = document.getElementById('level1');
+            const level2 = document.getElementById('level2');
+            
+            // Hide level 2
+            level2.style.display = 'none';
+            // Show level 1
+            level1.style.display = 'block';
+            
+            // Update level display
+            document.querySelector('.level').textContent = 'Level 1';
+        }
+    </script>
+</body>
+</html> 
